@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Dashboard</title>
+    <style>
+        :root { --primary: #1f2937; --accent: #f59e0b; --bg: #f9fafb; --card: #ffffff; --text: #111827; }
+        body { margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
+        header { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:#fff; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+        .btn { background: var(--accent); color:#111827; font-weight:600; border:none; padding:10px 12px; border-radius:10px; cursor:pointer; text-decoration:none; }
+        main { padding: 24px; }
+        .card { background:#fff; border-radius:12px; padding:20px; box-shadow: 0 10px 25px rgba(0,0,0,.06); }
+    </style>
+</head>
+<body>
+<header>
+    <strong>BookRetail — Customer</strong>
+    <div style="display:flex; gap:10px; align-items:center; position:relative;">
+        <a class="btn" href="/cart">Cart</a>
+        <a class="btn" href="/orders/my">My Orders</a>
+        <div class="profile-menu" style="position:relative;">
+            <button class="menu-btn" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; cursor:pointer;" onclick="toggleMenu()">
+                <div class="avatar" style="width:36px; height:36px; background:#1f2937; color:#fff; border-radius:9999px; display:grid; place-items:center; font-weight:700;">U</div>
+                <span style="font-size:14px; color:#111827;" xmlns:sec="https://www.thymeleaf.org/extras/spring-security" sec:authentication="name"></span>
+            </button>
+            <div id="dropdown" class="dropdown" style="position:absolute; top:46px; right:0; background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:8px; box-shadow:0 10px 25px rgba(0,0,0,.08); display:none; min-width:160px;">
+                <a href="/profile" style="display:block; padding:8px 10px; color:#111827; text-decoration:none; border-radius:8px;">Profile</a>
+                <a href="/logout" style="display:block; padding:8px 10px; color:#111827; text-decoration:none; border-radius:8px;">Logout</a>
+            </div>
+        </div>
+    </div>
+</header>
+<script>
+    function toggleMenu(){
+        const dd = document.getElementById('dropdown');
+        dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
+    }
+    document.addEventListener('click', function(e){
+        const dd = document.getElementById('dropdown');
+        const btn = document.querySelector('.menu-btn');
+        if (btn && !btn.contains(e.target) && dd && !dd.contains(e.target)) {
+            dd.style.display = 'none';
+        }
+    });
+</script>
+<main>
+    <div class="card">
+        <h2 style="margin-top:0;" th:text="${greeting}">Welcome back!</h2>
+        <div style="display:grid; grid-template-columns: repeat(3, 1fr); gap:16px; margin-top:12px;">
+            <div class="card"><div>My Orders</div><div style="font-size:24px; font-weight:700;" th:text="${ordersCount}">0</div></div>
+            <div class="card"><div>Saved Items</div><div style="font-size:24px; font-weight:700;">0</div></div>
+            <div class="card"><div>Messages</div><div style="font-size:24px; font-weight:700;">0</div></div>
+        </div>
+        <div class="card" style="margin-top:16px;">
+            <h3 style="margin:0 0 8px 0;">Purchases trend</h3>
+            <canvas id="userChart" height="100"></canvas>
+        </div>
+    </div>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script>
+        const uctx = document.getElementById('userChart');
+        if (uctx) {
+            new Chart(uctx, { type: 'line', data: { labels: ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], datasets: [{ label:'Orders', borderColor:'#f59e0b', backgroundColor:'rgba(245,158,11,.25)', data:[1,0,2,1,3,1,2] }] }, options:{ plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true } } });
+        }
+    </script>
+    <div class="card">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2 style="margin:0;">Featured Books</h2>
+            <a class="btn" href="/books">Browse all</a>
+        </div>
+        <div style="display:grid; grid-template-columns: repeat(4, 1fr); gap:16px; margin-top:16px;" th:with="books=${books}">
+            <div class="card" style="padding:12px;" th:each="b : ${books}">
+                <div style="width:100%; height:140px; background:#f3f4f6; border-radius:10px; display:flex; align-items:center; justify-content:center; overflow:hidden; margin-bottom:8px;">
+                    <img th:if="${b.imageUrl != null and !#strings.isEmpty(b.imageUrl)}" th:src="${b.imageUrl}" alt="cover" style="max-width:100%; max-height:100%; object-fit:cover;">
+                    <div th:if="${b.imageUrl == null or #strings.isEmpty(b.imageUrl)}" style="color:#9ca3af; font-size:12px;">No image</div>
+                </div>
+                <div style="font-weight:600;" th:text="${b.title}">Book</div>
+                <div style="color:#6b7280; font-size:13px;" th:text="${b.author}">Author</div>
+                <div style="margin-top:6px; font-weight:600;">$<span th:text="${b.price}">0.00</span></div>
+                <div style="display:flex; gap:8px; margin-top:8px;">
+                    <a class="btn" th:href="@{'/checkout?bookId=' + ${b.id} + '&quantity=1'}">Buy Now</a>
+                    <form method="post" action="/cart/add" style="display:inline;">
+                        <input type="hidden" name="bookId" th:value="${b.id}">
+                        <input type="hidden" name="quantity" value="1">
+                        <button class="btn" type="submit" style="background:#e5e7eb; color:#111827;">Add to Cart</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+<script>
+    function openBuyNowFromBtn(btn){
+        const id = btn.getAttribute('data-id');
+        const title = btn.getAttribute('data-title');
+        const price = btn.getAttribute('data-price');
+        document.getElementById('buyBookId').value = id;
+        document.getElementById('buyBookTitle').innerText = title || '';
+        document.getElementById('buyPrice').innerText = '$' + (price || 0);
+        document.getElementById('buyModal').style.display = 'flex';
+    }
+    function closeBuyNowModal(){
+        document.getElementById('buyModal').style.display = 'none';
+    }
+</script>
+</body>
+</html>
+
+

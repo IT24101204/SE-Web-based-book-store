@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Manage Books</title>
+    <style>
+        :root { --primary: #1f2937; --accent: #f59e0b; --bg: #f9fafb; --card: #ffffff; --text: #111827; }
+        body { margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
+        header { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:#fff; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+        .btn { background: var(--accent); color:#111827; font-weight:600; border:none; padding:10px 12px; border-radius:10px; cursor:pointer; text-decoration:none; }
+        main { padding: 24px; display:grid; gap:24px; }
+        .card { background:#fff; border-radius:12px; padding:20px; box-shadow: 0 10px 25px rgba(0,0,0,.06); }
+        table { width:100%; border-collapse: collapse; }
+        th, td { text-align:left; padding:12px; border-bottom:1px solid #eee; }
+        th { color:#374151; font-weight:600; }
+        input, textarea, select { width:100%; padding:10px; border:1px solid #e5e7eb; border-radius:10px; transition: all 0.3s ease; }
+        .grid { display:grid; grid-template-columns: repeat(2, 1fr); gap:12px; }
+        .span-2 { grid-column: span 2; }
+        
+        /* Validation Styles */
+        .form-group { position: relative; margin-bottom: 16px; }
+        .form-group label { display: block; margin-bottom: 4px; font-weight: 500; color: #374151; }
+        .form-group input, .form-group textarea { width: 90%; padding: 10px; border: 1px solid #e5e7eb; border-radius: 8px; transition: all 0.3s ease; }
+        .form-group input:focus, .form-group textarea:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+        
+        /* Validation States */
+        .form-group.valid input { border-color: #10b981; box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.1); }
+        .form-group.invalid input { border-color: #ef4444; box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.1); }
+        
+        /* Validation Icons */
+        .validation-icon { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 16px; }
+        .validation-icon.valid { color: #10b981; }
+        .validation-icon.invalid { color: #ef4444; }
+        
+        /* Validation Messages */
+        .validation-message { font-size: 12px; margin-top: 4px; padding: 0 4px; }
+        .validation-message.valid { color: #10b981; }
+        .validation-message.invalid { color: #ef4444; }
+        
+        /* Disabled submit button */
+        .btn:disabled { background: #9ca3af; cursor: not-allowed; }
+    </style>
+</head>
+<body>
+<header>
+    <nav>
+        <a href="/dashboard/admin">Dashboard</a>
+        <strong> / </strong>
+        <a href="/admin/books">Manage Books</a>
+    </nav>
+    <div style="display:flex; gap:10px; align-items:center; position:relative;">
+        <div class="profile-menu" style="position:relative;">
+            <button class="menu-btn" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; cursor:pointer;" onclick="toggleMenu()">
+                <div class="avatar" style="width:32px; height:32px; background:#1f2937; color:#fff; border-radius:9999px; display:grid; place-items:center; font-weight:700;">U</div>
+            </button>
+            <div id="dropdown" class="dropdown" style="position:absolute; top:42px; right:0; background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:8px; box-shadow:0 10px 25px rgba(0,0,0,.08); display:none; min-width:160px;">
+                <a href="/profile" style="display:block; padding:8px 10px; color:#111827; text-decoration:none; border-radius:8px;">Profile</a>
+                <a href="/logout" style="display:block; padding:8px 10px; color:#111827; text-decoration:none; border-radius:8px;">Logout</a>
+            </div>
+        </div>
+    </div>
+</header>
+
+<main>
+    <div class="card" style="display:flex; align-items:center; justify-content:space-between;">
+        <h2 style="margin:0;">Books</h2>
+        <button class="btn" type="button" onclick="openAddModal()">Add New Book</button>
+    </div>
+
+    <div class="card">
+        <h2 style="margin:0 0 12px 0;">Books</h2>
+        <div style="overflow:auto;">
+            <table>
+                <thead>
+                <tr>
+                    <th>ID</th><th>Title</th><th>Author</th><th>Category</th><th>Price</th><th>Stock</th><th>Actions</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="b : ${books}" th:attr="data-image-url=${b.imageUrl}, data-description=${b.description}">
+                    <td th:text="${b.id}">1</td>
+                    <td th:text="${b.title}">Book</td>
+                    <td th:text="${b.author}">Author</td>
+                    <td th:text="${b.category}">Fiction</td>
+                    <td th:text="${b.price}">9.99</td>
+                    <td th:text="${b.stock}">10</td>
+                    <td>
+                        <button class="btn" type="button" th:attr="data-id=${b.id}" onclick="openEditModal(this)">Edit</button>
+                        <form th:action="@{'/admin/books/' + ${b.id} + '/delete'}" method="post" onsubmit="return confirm('Delete this book?');">
+                            <button class="btn" type="submit" style="background:#ef4444; color:white; margin-top:6px;">Delete</button>
+                        </form>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- Add Modal -->
+    <div id="addModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:12px; padding:20px; width:90%; max-width:620px; box-shadow:0 20px 40px rgba(0,0,0,.2);">
+            <h3 style="margin:0 0 12px 0;">Add New Book</h3>
+            <form id="addForm" th:action="@{/admin/books}" method="post" th:object="${book}" class="grid">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input id="addTitle" th:field="*{title}" required>
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group">
+                    <label>Author</label>
+                    <input id="addAuthor" th:field="*{author}" required>
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group">
+                    <label>ISBN</label>
+                    <input id="addIsbn" th:field="*{isbn}" placeholder="ISBN12345678">
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group">
+                    <label>Price</label>
+                    <input id="addPrice" type="number" step="0.01" th:field="*{price}">
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <input th:field="*{category}">
+                </div>
+                <div class="form-group">
+                    <label>Stock</label>
+                    <input id="addStock" type="number" th:field="*{stock}">
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group span-2">
+                    <label>Image URL</label>
+                    <input th:field="*{imageUrl}">
+                </div>
+                <div class="form-group span-2">
+                    <label>Description</label>
+                    <textarea rows="3" th:field="*{description}"></textarea>
+                </div>
+                <div class="span-2" style="display:flex; gap:8px; justify-content:flex-end;">
+                    <button class="btn" type="button" onclick="closeAddModal()" style="background:#e5e7eb; color:#111827;">Cancel</button>
+                    <button id="addSubmitBtn" class="btn" type="submit" disabled>Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Edit Modal -->
+    <div id="editModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:12px; padding:20px; width:90%; max-width:620px; box-shadow:0 20px 40px rgba(0,0,0,.2);">
+            <h3 style="margin:0 0 12px 0;">Edit Book</h3>
+            <form id="editForm" method="post" class="grid">
+                <div class="form-group">
+                    <label>Title</label>
+                    <input id="editTitle" name="title" required>
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group">
+                    <label>Author</label>
+                    <input id="editAuthor" name="author" required>
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group">
+                    <label>ISBN</label>
+                    <input id="editIsbn" name="isbn" placeholder="ISBN12345678">
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group">
+                    <label>Price</label>
+                    <input id="editPrice" type="number" step="0.01" name="price">
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group">
+                    <label>Category</label>
+                    <input name="category">
+                </div>
+                <div class="form-group">
+                    <label>Stock</label>
+                    <input id="editStock" type="number" name="stock">
+                    <span class="validation-icon" style="display: none;"></span>
+                    <div class="validation-message"></div>
+                </div>
+                <div class="form-group span-2">
+                    <label>Image URL</label>
+                    <input name="imageUrl">
+                </div>
+                <div class="form-group span-2">
+                    <label>Description</label>
+                    <textarea rows="3" name="description"></textarea>
+                </div>
+                <div class="span-2" style="display: flex !important; gap:8px">
+                    <button class="btn" type="button" onclick="closeEditModal()" style="background:#e5e7eb; color:#111827;">Cancel</button>
+                    <button id="editSubmitBtn" class="btn" type="submit" disabled>Update</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        // Validation functions
+        function validateTitle(value) {
+            const regex = /^[a-zA-Z\s]+$/;
+            return regex.test(value) && value.trim().length > 0;
+        }
+
+        function validateAuthor(value) {
+            const regex = /^[a-zA-Z\s]+$/;
+            return regex.test(value) && value.trim().length > 0;
+        }
+
+        function validateIsbn(value) {
+            if (!value) return true; // ISBN is optional
+            const regex = /^ISBN\d{8}$/;
+            return regex.test(value);
+        }
+
+        function validateStock(value) {
+            const num = parseInt(value);
+            return !isNaN(num) && num >= 0;
+        }
+
+        function validatePrice(value) {
+            if (!value) return true; // Price is optional
+            const num = parseFloat(value);
+            return !isNaN(num) && num >= 0;
+        }
+
+        function updateValidationState(inputId, isValid, message) {
+            const input = document.getElementById(inputId);
+            const formGroup = input.closest('.form-group');
+            const icon = formGroup.querySelector('.validation-icon');
+            const messageDiv = formGroup.querySelector('.validation-message');
+            
+            // Remove existing classes
+            formGroup.classList.remove('valid', 'invalid');
+            icon.classList.remove('valid', 'invalid');
+            messageDiv.classList.remove('valid', 'invalid');
+            
+            if (input.value.trim() === '') {
+                // Empty state
+                formGroup.classList.remove('valid', 'invalid');
+                icon.style.display = 'none';
+                messageDiv.textContent = '';
+                return;
+            }
+            
+            if (isValid) {
+                formGroup.classList.add('valid');
+                icon.classList.add('valid');
+                icon.textContent = '✓';
+                icon.style.display = 'block';
+                messageDiv.classList.add('valid');
+                messageDiv.textContent = message || 'Valid';
+            } else {
+                formGroup.classList.add('invalid');
+                icon.classList.add('invalid');
+                icon.textContent = '✗';
+                icon.style.display = 'block';
+                messageDiv.classList.add('invalid');
+                messageDiv.textContent = message || 'Invalid';
+            }
+        }
+
+        function validateForm(formType) {
+            const titleId = formType === 'add' ? 'addTitle' : 'editTitle';
+            const authorId = formType === 'add' ? 'addAuthor' : 'editAuthor';
+            const isbnId = formType === 'add' ? 'addIsbn' : 'editIsbn';
+            const stockId = formType === 'add' ? 'addStock' : 'editStock';
+            const priceId = formType === 'add' ? 'addPrice' : 'editPrice';
+            const submitBtnId = formType === 'add' ? 'addSubmitBtn' : 'editSubmitBtn';
+
+            const title = document.getElementById(titleId).value;
+            const author = document.getElementById(authorId).value;
+            const isbn = document.getElementById(isbnId).value;
+            const stock = document.getElementById(stockId).value;
+            const price = document.getElementById(priceId).value;
+
+            const isTitleValid = validateTitle(title);
+            const isAuthorValid = validateAuthor(author);
+            const isIsbnValid = validateIsbn(isbn);
+            const isStockValid = validateStock(stock);
+            const isPriceValid = validatePrice(price);
+
+            const isFormValid = isTitleValid && isAuthorValid && isIsbnValid && isStockValid && isPriceValid;
+            
+            document.getElementById(submitBtnId).disabled = !isFormValid;
+            return isFormValid;
+        }
+
+        // Initialize event listeners when DOM is loaded
+        function initializeEventListeners() {
+            // Event listeners for Add Modal
+            const addTitle = document.getElementById('addTitle');
+            const addAuthor = document.getElementById('addAuthor');
+            const addIsbn = document.getElementById('addIsbn');
+            const addStock = document.getElementById('addStock');
+            const addPrice = document.getElementById('addPrice');
+            const editTitle = document.getElementById('editTitle');
+            const editAuthor = document.getElementById('editAuthor');
+            const editIsbn = document.getElementById('editIsbn');
+            const editStock = document.getElementById('editStock');
+            const editPrice = document.getElementById('editPrice');
+
+            if (addTitle) {
+                addTitle.addEventListener('input', function() {
+                    const isValid = validateTitle(this.value);
+                    updateValidationState('addTitle', isValid, 
+                        isValid ? 'Title is valid' : 'Title cannot contain numbers or symbols');
+                    validateForm('add');
+                });
+            }
+
+            if (addAuthor) {
+                addAuthor.addEventListener('input', function() {
+                    const isValid = validateAuthor(this.value);
+                    updateValidationState('addAuthor', isValid, 
+                        isValid ? 'Author is valid' : 'Author cannot contain numbers or symbols');
+                    validateForm('add');
+                });
+            }
+
+            if (addIsbn) {
+                addIsbn.addEventListener('input', function() {
+                    const isValid = validateIsbn(this.value);
+                    updateValidationState('addIsbn', isValid, 
+                        isValid ? 'ISBN is valid' : 'ISBN must be in format ISBN12345678 (8 numbers)');
+                    validateForm('add');
+                });
+            }
+
+            if (addStock) {
+                addStock.addEventListener('input', function() {
+                    const isValid = validateStock(this.value);
+                    updateValidationState('addStock', isValid, 
+                        isValid ? 'Stock is valid' : 'Stock must be a positive number');
+                    validateForm('add');
+                });
+            }
+
+            if (addPrice) {
+                addPrice.addEventListener('input', function() {
+                    const isValid = validatePrice(this.value);
+                    updateValidationState('addPrice', isValid, 
+                        isValid ? 'Price is valid' : 'Price must be a positive number');
+                    validateForm('add');
+                });
+            }
+
+            if (editTitle) {
+                editTitle.addEventListener('input', function() {
+                    const isValid = validateTitle(this.value);
+                    updateValidationState('editTitle', isValid, 
+                        isValid ? 'Title is valid' : 'Title cannot contain numbers or symbols');
+                    validateForm('edit');
+                });
+            }
+
+            if (editAuthor) {
+                editAuthor.addEventListener('input', function() {
+                    const isValid = validateAuthor(this.value);
+                    updateValidationState('editAuthor', isValid, 
+                        isValid ? 'Author is valid' : 'Author cannot contain numbers or symbols');
+                    validateForm('edit');
+                });
+            }
+
+            if (editIsbn) {
+                editIsbn.addEventListener('input', function() {
+                    const isValid = validateIsbn(this.value);
+                    updateValidationState('editIsbn', isValid, 
+                        isValid ? 'ISBN is valid' : 'ISBN must be in format ISBN12345678 (8 numbers)');
+                    validateForm('edit');
+                });
+            }
+
+            if (editStock) {
+                editStock.addEventListener('input', function() {
+                    const isValid = validateStock(this.value);
+                    updateValidationState('editStock', isValid, 
+                        isValid ? 'Stock is valid' : 'Stock must be a positive number');
+                    validateForm('edit');
+                });
+            }
+
+            if (editPrice) {
+                editPrice.addEventListener('input', function() {
+                    const isValid = validatePrice(this.value);
+                    updateValidationState('editPrice', isValid, 
+                        isValid ? 'Price is valid' : 'Price must be a positive number');
+                    validateForm('edit');
+                });
+            }
+        }
+
+        // Initialize when DOM is loaded
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', initializeEventListeners);
+        } else {
+            initializeEventListeners();
+        }
+
+        // Modal functions
+        function openAddModal(){ 
+            const addModal = document.getElementById('addModal');
+            if (addModal) {
+                addModal.style.display='flex';
+                // Reset form validation
+                const addForm = document.getElementById('addForm');
+                if (addForm) {
+                    addForm.reset();
+                }
+                const formGroups = document.querySelectorAll('#addModal .form-group');
+                formGroups.forEach(group => {
+                    group.classList.remove('valid', 'invalid');
+                    const icon = group.querySelector('.validation-icon');
+                    const message = group.querySelector('.validation-message');
+                    if (icon) icon.style.display = 'none';
+                    if (message) message.textContent = '';
+                });
+                const submitBtn = document.getElementById('addSubmitBtn');
+                if (submitBtn) {
+                    submitBtn.disabled = true;
+                }
+            }
+        }
+        
+        function closeAddModal(){ 
+            const addModal = document.getElementById('addModal');
+            if (addModal) {
+                addModal.style.display='none';
+            }
+        }
+        
+        function openEditModal(btn){
+            const row = btn.closest('tr');
+            const id = btn.getAttribute('data-id');
+            const cells = row.querySelectorAll('td');
+            const form = document.getElementById('editForm');
+            
+            if (form && cells.length >= 6) {
+                form.action = '/admin/books/' + id;
+                const titleInput = form.querySelector('[name=title]');
+                const authorInput = form.querySelector('[name=author]');
+                const categoryInput = form.querySelector('[name=category]');
+                const priceInput = form.querySelector('[name=price]');
+                const stockInput = form.querySelector('[name=stock]');
+                const imageUrlInput = form.querySelector('[name=imageUrl]');
+                const descriptionInput = form.querySelector('[name=description]');
+                
+                if (titleInput) titleInput.value = cells[1].innerText.trim();
+                if (authorInput) authorInput.value = cells[2].innerText.trim();
+                if (categoryInput) categoryInput.value = cells[3].innerText.trim();
+                if (priceInput) priceInput.value = cells[4].innerText.trim();
+                if (stockInput) stockInput.value = cells[5].innerText.trim();
+                if (imageUrlInput) imageUrlInput.value = row.getAttribute('data-image-url') || '';
+                if (descriptionInput) descriptionInput.value = row.getAttribute('data-description') || '';
+            }
+            
+            // Reset validation states
+            const editFormGroups = document.querySelectorAll('#editModal .form-group');
+            editFormGroups.forEach(group => {
+                group.classList.remove('valid', 'invalid');
+                const icon = group.querySelector('.validation-icon');
+                const message = group.querySelector('.validation-message');
+                if (icon) icon.style.display = 'none';
+                if (message) message.textContent = '';
+            });
+            
+            closeAddModal();
+            const editModal = document.getElementById('editModal');
+            if (editModal) {
+                editModal.style.display='flex';
+            }
+            
+            // Trigger validation for pre-filled values
+            validateForm('edit');
+        }
+        
+        function closeEditModal(){ 
+            const editModal = document.getElementById('editModal');
+            if (editModal) {
+                editModal.style.display='none';
+            }
+        }
+        
+        // Add modal click listeners safely
+        const addModal = document.getElementById('addModal');
+        const editModal = document.getElementById('editModal');
+        
+        if (addModal) {
+            addModal.addEventListener('click', function(e){ if(e.target===this) closeAddModal(); });
+        }
+        if (editModal) {
+            editModal.addEventListener('click', function(e){ if(e.target===this) closeEditModal(); });
+        }
+    </script>
+</main>
+<script>
+    function toggleMenu(){
+        const dd = document.getElementById('dropdown');
+        dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
+    }
+    document.addEventListener('click', function(e){
+        const dd = document.getElementById('dropdown');
+        const btn = document.querySelector('.menu-btn');
+        if (btn && !btn.contains(e.target) && dd && !dd.contains(e.target)) {
+            dd.style.display = 'none';
+        }
+    });
+    function openRoleModal(btn) {
+        const id = btn.getAttribute('data-id');
+        const current = btn.getAttribute('data-current');
+        const modal = document.getElementById('roleModal');
+        const select = document.getElementById('roleSelect');
+        const form = document.getElementById('roleForm');
+        select.value = current || 'ROLE_CUSTOMER';
+        form.action = '/admin/users/' + id + '/roles';
+        modal.style.display = 'flex';
+    }
+    function closeRoleModal() {
+        document.getElementById('roleModal').style.display = 'none';
+    }
+    document.getElementById('roleModal').addEventListener('click', function(e){
+        if (e.target === this) closeRoleModal();
+    });
+</script>
+</body>
+</html>
+
+

@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Create Account - BookStore Manager</title>
+    <style>
+        :root {
+            --primary-color: #8B4513; /* Saddle Brown - 60% */
+            --secondary-color: #D2B48C; /* Tan - 30% */
+            --accent-color: #228B22; /* Forest Green - 10% */
+            --text-color: #333333;
+            --light-color: #F5F5F5;
+            --error-color: #dc3545;
+            --success-color: #28a745;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        }
+
+        body {
+            background-color: var(--light-color);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            background-image: linear-gradient(rgba(255,255,255,0.9), rgba(255,255,255,0.9)),
+            url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect fill="%23D2B48C" opacity="0.2" width="100" height="100"/></svg>');
+        }
+
+        .container {
+            display: flex;
+            width: 900px;
+            max-width: 95%;
+            height: 550px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.1);
+            border-radius: 15px;
+            overflow: hidden;
+        }
+
+        .left-panel {
+            flex: 1;
+            background-color: var(--primary-color);
+            color: white;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            position: relative;
+        }
+
+        .left-panel::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-image: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><rect fill="white" opacity="0.1" width="100" height="100"/></svg>');
+        }
+
+        .left-panel h1 {
+            font-size: 2.2rem;
+            margin-bottom: 20px;
+            position: relative;
+        }
+
+        .left-panel p {
+            font-size: 1rem;
+            line-height: 1.6;
+            margin-bottom: 30px;
+            position: relative;
+        }
+
+        .features {
+            list-style-type: none;
+            position: relative;
+        }
+
+        .features li {
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+        }
+
+        .features li::before {
+            content: "✓";
+            margin-right: 10px;
+            color: var(--secondary-color);
+            font-weight: bold;
+        }
+
+        .right-panel {
+            flex: 1;
+            background-color: white;
+            padding: 40px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            margin-bottom: 20px;
+        }
+
+        .logo-icon {
+            width: 40px;
+            height: 40px;
+            background-color: var(--accent-color);
+            border-radius: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin-right: 15px;
+            color: white;
+            font-weight: bold;
+            font-size: 18px;
+        }
+
+        .logo-text {
+            font-size: 1.5rem;
+            font-weight: 700;
+            color: var(--primary-color);
+        }
+
+        h2 {
+            color: var(--primary-color);
+            margin-bottom: 25px;
+            font-size: 1.5rem;
+        }
+
+        .form-group {
+            margin-bottom: 18px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: var(--text-color);
+            font-weight: 500;
+            font-size: 14px;
+        }
+
+        input[type="text"],
+        input[type="email"],
+        input[type="password"] {
+            width: 100%;
+            padding: 12px 14px;
+            border: 1px solid #e5e7eb;
+            border-radius: 10px;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s;
+        }
+
+        input[type="text"]:focus,
+        input[type="email"]:focus,
+        input[type="password"]:focus {
+            border-color: var(--secondary-color);
+            box-shadow: 0 0 0 3px rgba(210, 180, 140, 0.25);
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 14px;
+            margin-top: 18px;
+        }
+
+        .span-2 {
+            grid-column: span 2;
+        }
+
+        .register-btn {
+            background-color: var(--accent-color);
+            color: white;
+            border: none;
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background-color 0.3s;
+            width: 100%;
+            margin-bottom: 20px;
+        }
+
+        .register-btn:hover {
+            background-color: #1e7a1e;
+            filter: brightness(0.95);
+        }
+
+        .login-link {
+            text-align: center;
+            margin-top: 15px;
+            color: #6b7280;
+            font-size: 13px;
+        }
+
+        .login-link a {
+            color: var(--accent-color);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        .login-link a:hover {
+            text-decoration: underline;
+        }
+
+        .alert {
+            background: #ecfccb;
+            color: #3f6212;
+            border: 1px solid #d9f99d;
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-size: 13px;
+            margin-bottom: 20px;
+        }
+
+        .error {
+            background: #fee2e2;
+            color: #991b1b;
+            border: 1px solid #fecaca;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                flex-direction: column;
+                height: auto;
+                margin: 20px 0;
+            }
+
+            .left-panel {
+                padding: 30px;
+            }
+
+            .right-panel {
+                padding: 30px;
+            }
+
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .span-2 {
+                grid-column: span 1;
+            }
+        }
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+<div class="container">
+    <div class="left-panel">
+        <h1>BookStore Management System</h1>
+        <p>Create your account to access the bookstore management dashboard and start managing inventory, tracking sales, and analyzing performance.</p>
+        <ul class="features">
+            <li>Manage inventory and stock levels</li>
+            <li>Track sales and customer data</li>
+            <li>Generate detailed reports</li>
+            <li>Monitor employee performance</li>
+            <li>Process online orders</li>
+        </ul>
+    </div>
+
+    <div class="right-panel">
+        <div class="logo">
+            <div class="logo-icon">LB</div>
+            <div class="logo-text">Lanka Book</div>
+        </div>
+
+        <h2>Create your account</h2>
+        <p style="color:#6b7280; margin-bottom:20px; font-size:14px;">Use your work email for staff or admin access</p>
+
+        <form th:action="@{/register}" method="post" th:object="${user}" class="form-grid">
+            <div class="span-2" th:if="${#fields.hasErrors('*')}">
+                <div class="alert error" th:errors="*{email}">Email error</div>
+            </div>
+            <div class="span-2">
+                <label for="name">Full name</label>
+                <input id="name" type="text" th:field="*{name}" placeholder="Jane Doe" required>
+            </div>
+
+            <div class="span-2">
+                <label for="email">Email</label>
+                <input id="email" type="email" th:field="*{email}" placeholder="you@example.com" required>
+            </div>
+
+            <div>
+                <label for="password">Password</label>
+                <input id="password" type="password" th:field="*{password}" placeholder="••••••••" minlength="6" required>
+            </div>
+
+            <div>
+                <label for="confirm">Confirm password</label>
+                <input id="confirm" type="password" placeholder="••••••••" minlength="6" required>
+            </div>
+
+            <div class="span-2">
+                <button class="register-btn" type="submit">Create account</button>
+            </div>
+        </form>
+
+        <div class="login-link">
+            Already have an account? <a class="link" th:href="@{/login}">Sign in</a>
+        </div>
+    </div>
+</div>
+
+<script>
+    const form = document.querySelector('form');
+    form.addEventListener('submit', (e) => {
+        const pass = document.getElementById('password').value;
+        const conf = document.getElementById('confirm').value;
+        if (pass !== conf) {
+            e.preventDefault();
+
+            // Create error message if it doesn't exist
+            let errorDiv = document.querySelector('.password-error');
+            if (!errorDiv) {
+                errorDiv = document.createElement('div');
+                errorDiv.className = 'alert error password-error';
+                errorDiv.textContent = 'Passwords do not match';
+                form.insertBefore(errorDiv, form.firstChild);
+            } else {
+                errorDiv.textContent = 'Passwords do not match';
+            }
+
+            // Highlight the password fields
+            document.getElementById('password').style.borderColor = 'var(--error-color)';
+            document.getElementById('confirm').style.borderColor = 'var(--error-color)';
+        }
+    });
+
+    // Clear error styling when user starts typing
+    document.getElementById('password').addEventListener('input', function() {
+        this.style.borderColor = '#e5e7eb';
+        const errorDiv = document.querySelector('.password-error');
+        if (errorDiv) {
+            errorDiv.remove();
+        }
+    });
+
+    document.getElementById('confirm').addEventListener('input', function() {
+        this.style.borderColor = '#e5e7eb';
+        const errorDiv = document.querySelector('.password-error');
+        if (errorDiv) {
+            errorDiv.remove();
+        }
+    });
+</script>
+</body>
+</html>

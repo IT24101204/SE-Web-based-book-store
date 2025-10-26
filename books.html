@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="https://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Browse Books</title>
+    <style>
+        :root { --primary: #1f2937; --accent: #f59e0b; --bg: #f9fafb; --card: #ffffff; --text: #111827; }
+        body { margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
+        header { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:#fff; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+        .btn { background: var(--accent); color:#111827; font-weight:600; border:none; padding:10px 12px; border-radius:10px; cursor:pointer; text-decoration:none; }
+        main { padding: 24px; display:grid; gap:24px; }
+        .card { background:#fff; border-radius:12px; padding:20px; box-shadow: 0 10px 25px rgba(0,0,0,.06); }
+        input, select { padding:10px; border:1px solid #e5e7eb; border-radius:10px; }
+        .grid { display:grid; grid-template-columns: repeat(6, 1fr); gap:12px; }
+        .results { display:grid; grid-template-columns: repeat(4, 1fr); gap:16px; }
+        .book { background:#fff; border:1px solid #eee; border-radius:12px; padding:16px; }
+        
+        /* Search Form Styles */
+        .search-form { margin: 0; }
+        .search-row { margin-bottom: 16px; }
+        .search-input-group { display: flex; gap: 8px; align-items: center; }
+        .search-input { flex: 1; padding: 12px 16px; border: 2px solid #e5e7eb; border-radius: 8px; font-size: 16px; transition: border-color 0.3s ease; }
+        .search-input:focus { outline: none; border-color: #3b82f6; box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1); }
+        .search-btn { padding: 12px 24px; font-size: 16px; }
+        
+        .filter-row { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; }
+        .filter-group { display: flex; align-items: center; gap: 8px; }
+        .filter-group label { font-weight: 500; color: #374151; white-space: nowrap; }
+        .filter-select { padding: 8px 12px; border: 1px solid #e5e7eb; border-radius: 6px; background: white; min-width: 120px; }
+        .clear-btn { background: #6b7280; color: white; padding: 8px 16px; font-size: 14px; }
+        .clear-btn:hover { background: #4b5563; }
+        
+        @media (max-width: 900px) { 
+            .results { grid-template-columns: repeat(2, 1fr); } 
+            .grid { grid-template-columns: repeat(2, 1fr); }
+            .filter-row { flex-direction: column; align-items: stretch; }
+            .filter-group { justify-content: space-between; }
+            .search-input-group { flex-direction: column; }
+        }
+    </style>
+</head>
+<body>
+<header>
+    <strong>BookRetail — Browse</strong>
+    <div style="display:flex; gap:10px; align-items:center; position:relative;">
+        <div class="profile-menu" style="position:relative;" sec:authorize="isAuthenticated()">
+            <button class="menu-btn" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; cursor:pointer;" onclick="toggleMenu()">
+                <div class="avatar" style="width:32px; height:32px; background:#1f2937; color:#fff; border-radius:9999px; display:grid; place-items:center; font-weight:700;">U</div>
+                <span sec:authentication="name" style="font-size:14px; color:#111827;"></span>
+            </button>
+            <div id="dropdown" class="dropdown" style="position:absolute; top:42px; right:0; background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:8px; box-shadow:0 10px 25px rgba(0,0,0,.08); display:none; min-width:160px;">
+                <a href="/profile" style="display:block; padding:8px 10px; color:#111827; text-decoration:none; border-radius:8px;">Profile</a>
+                <a href="/logout" style="display:block; padding:8px 10px; color:#111827; text-decoration:none; border-radius:8px;">Logout</a>
+            </div>
+        </div>
+        <a class="btn" href="/login" sec:authorize="!isAuthenticated()">Login</a>
+    </div>
+</header>
+
+<main>
+    <div class="card">
+        <h3 style="margin:0 0 16px 0; color:#374151;">Search Books</h3>
+        <form method="get" class="search-form" onsubmit="event.preventDefault(); filterBooks(); return false;">
+            <div class="search-row">
+                <div class="search-input-group">
+                    <input name="search" placeholder="Search by title, author, or description..." th:value="${param.search}" class="search-input">
+                    <button class="btn search-btn" type="button" onclick="filterBooks()">Search</button>
+                </div>
+            </div>
+            <div class="filter-row">
+                <div class="filter-group">
+                    <label>Category:</label>
+                    <select name="category" class="filter-select">
+                        <option value="">All Categories</option>
+                        <option value="Fiction" th:selected="${param.category} == 'Fiction'">Fiction</option>
+                        <option value="Non-Fiction" th:selected="${param.category} == 'Non-Fiction'">Non-Fiction</option>
+                        <option value="Science" th:selected="${param.category} == 'Science'">Science</option>
+                        <option value="History" th:selected="${param.category} == 'History'">History</option>
+                        <option value="Biography" th:selected="${param.category} == 'Biography'">Biography</option>
+                        <option value="Technology" th:selected="${param.category} == 'Technology'">Technology</option>
+                        <option value="Education" th:selected="${param.category} == 'Education'">Education</option>
+                        <option value="Children" th:selected="${param.category} == 'Children'">Children</option>
+                        <option value="Other" th:selected="${param.category} == 'Other'">Other</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Sort by:</label>
+                    <select name="sort" class="filter-select">
+                        <option value="title" th:selected="${param.sort} == 'title'">Title</option>
+                        <option value="author" th:selected="${param.sort} == 'author'">Author</option>
+                        <option value="price" th:selected="${param.sort} == 'price'">Price</option>
+                        <option value="category" th:selected="${param.sort} == 'category'">Category</option>
+                    </select>
+                </div>
+                <div class="filter-group">
+                    <label>Order:</label>
+                    <select name="dir" class="filter-select">
+                        <option value="asc" th:selected="${param.dir} == 'asc'">Ascending</option>
+                        <option value="desc" th:selected="${param.dir} == 'desc'">Descending</option>
+                    </select>
+                </div>
+                <button class="btn clear-btn" type="button" onclick="clearFilters()">Clear</button>
+            </div>
+        </form>
+    </div>
+
+    <div class="results-header" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+        <h3 style="margin: 0; color: #374151;">Books Found: <span id="booksCount">0</span></h3>
+        <div id="searchInfo" style="color: #6b7280; font-size: 14px; display: none;">
+            Search results for: "<span id="searchQuery"></span>"
+        </div>
+    </div>
+    
+    <div class="results" id="resultsContainer">
+        <div class="book" th:each="b : ${books}" th:data-title="${b.title}" th:data-author="${b.author}" th:data-category="${b.category}" th:data-price="${b.price}" th:data-description="${b.description}">
+            <div style="width:100%; height:160px; background:#f3f4f6; border-radius:10px; display:flex; align-items:center; justify-content:center; overflow:hidden; margin-bottom:10px;">
+                <img th:if="${b.imageUrl != null and !#strings.isEmpty(b.imageUrl)}" th:src="${b.imageUrl}" alt="cover" style="max-width:100%; max-height:100%; object-fit:cover;">
+                <div th:if="${b.imageUrl == null or #strings.isEmpty(b.imageUrl)}" style="color:#9ca3af; font-size:12px;">No image</div>
+            </div>
+            <h3 th:text="${b.title}">Book title</h3>
+            <p style="color:#6b7280; margin:4px 0;" th:text="${b.author}">Author</p>
+            <p style="font-weight:600;">$<span th:text="${#numbers.formatDecimal(b.price, 1, 'COMMA', 2, 'POINT')}">9.99</span></p>
+            <p th:text="${b.category}">Category</p>
+            <p style="color:#6b7280;" th:text="${#strings.abbreviate(b.description, 100)}">Description...</p>
+            <div style="display:flex; gap:8px; margin-top:8px;">
+                <a class="btn" th:href="@{'/checkout?bookId=' + ${b.id} + '&quantity=1'}">Buy Now</a>
+                <form method="post" action="/cart/add" style="display:inline;">
+                    <input type="hidden" name="bookId" th:value="${b.id}">
+                    <input type="hidden" name="quantity" value="1">
+                    <button class="btn" type="submit" style="background:#e5e7eb; color:#111827;">Add to Cart</button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Buy Now Modal -->
+    <div id="buyModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:12px; padding:20px; width:90%; max-width:480px; box-shadow:0 20px 40px rgba(0,0,0,.2);">
+            <h3 style="margin:0 0 12px 0;">Payment</h3>
+            <form id="buyForm" method="post" action="/orders/buy">
+                <input type="hidden" name="bookId" id="buyBookId">
+                <div style="margin-bottom:8px;">
+                    <label>Book</label>
+                    <div id="buyBookTitle" style="font-weight:600;"></div>
+                </div>
+                <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px;">
+                    <div>
+                        <label>Price</label>
+                        <div id="buyPrice" style="font-weight:600;"></div>
+                    </div>
+                    <div>
+                        <label>Quantity</label>
+                        <input type="number" min="1" value="1" name="quantity" style="width:100%; padding:10px; border:1px solid #e5e7eb; border-radius:10px;">
+                    </div>
+                </div>
+                <div style="margin:12px 0;">
+                    <label>Name on card</label>
+                    <input placeholder="Jane Doe" style="width:100%; padding:10px; border:1px solid #e5e7eb; border-radius:10px;">
+                </div>
+                <div style="display:grid; grid-template-columns: 2fr 1fr 1fr; gap:10px;">
+                    <input placeholder="Card number" maxlength="19" style="padding:10px; border:1px solid #e5e7eb; border-radius:10px;">
+                    <input placeholder="MM/YY" style="padding:10px; border:1px solid #e5e7eb; border-radius:10px;">
+                    <input placeholder="CVC" maxlength="4" style="padding:10px; border:1px solid #e5e7eb; border-radius:10px;">
+                </div>
+                <div style="display:flex; gap:8px; justify-content:flex-end; margin-top:12px;">
+                    <button class="btn" type="button" onclick="closeBuyNowModal()" style="background:#e5e7eb; color:#111827;">Cancel</button>
+                    <button class="btn" type="submit">Pay</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</main>
+<script>
+    function toggleMenu(){
+        const dd = document.getElementById('dropdown');
+        if (!dd) return;
+        dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
+    }
+    document.addEventListener('click', function(e){
+        const dd = document.getElementById('dropdown');
+        const btn = document.querySelector('.menu-btn');
+        if (dd && btn && !btn.contains(e.target) && !dd.contains(e.target)) {
+            dd.style.display = 'none';
+        }
+    });
+    function openBuyNowFromBtn(btn){
+        const id = btn.getAttribute('data-id');
+        const title = btn.getAttribute('data-title');
+        const price = btn.getAttribute('data-price');
+        document.getElementById('buyBookId').value = id;
+        document.getElementById('buyBookTitle').innerText = title || '';
+        document.getElementById('buyPrice').innerText = '$' + (price || 0);
+        document.getElementById('buyModal').style.display = 'flex';
+    }
+    function closeBuyNowModal(){
+        document.getElementById('buyModal').style.display = 'none';
+    }
+    
+    function clearFilters(){
+        const form = document.querySelector('.search-form');
+        if (form) {
+            form.reset();
+            // Reset all filters using Command Pattern
+            searchManager.currentFilters = {
+                search: '',
+                category: '',
+                sort: 'title',
+                order: 'asc'
+            };
+            searchManager.filterBooks();
+        }
+    }
+    
+    // Design Patterns Implementation
+    
+    // 1. Observer Pattern for search/filter events
+    class SearchObserver {
+        constructor() {
+            this.observers = [];
+        }
+        
+        subscribe(callback) {
+            this.observers.push(callback);
+        }
+        
+        unsubscribe(callback) {
+            this.observers = this.observers.filter(obs => obs !== callback);
+        }
+        
+        notify(data) {
+            this.observers.forEach(callback => callback(data));
+        }
+    }
+    
+    // 2. Strategy Pattern for sorting algorithms
+    class SortStrategy {
+        static sortByTitle(a, b, order) {
+            const comparison = a.title.localeCompare(b.title);
+            return order === 'desc' ? -comparison : comparison;
+        }
+        
+        static sortByAuthor(a, b, order) {
+            const comparison = a.author.localeCompare(b.author);
+            return order === 'desc' ? -comparison : comparison;
+        }
+        
+        static sortByPrice(a, b, order) {
+            const comparison = a.price - b.price;
+            return order === 'desc' ? -comparison : comparison;
+        }
+        
+        static sortByCategory(a, b, order) {
+            const comparison = a.category.localeCompare(b.category);
+            return order === 'desc' ? -comparison : comparison;
+        }
+    }
+    
+    // 3. Factory Pattern for book rendering
+    class BookRendererFactory {
+        static createRenderer(type) {
+            switch(type) {
+                case 'default':
+                    return new DefaultBookRenderer();
+                case 'compact':
+                    return new CompactBookRenderer();
+                default:
+                    return new DefaultBookRenderer();
+            }
+        }
+    }
+    
+    class DefaultBookRenderer {
+        render(book) {
+            return `
+                <div class="book">
+                    <div style="width:100%; height:160px; background:#f3f4f6; border-radius:10px; display:flex; align-items:center; justify-content:center; overflow:hidden; margin-bottom:10px;">
+                        ${this.getImageHtml(book)}
+                    </div>
+                    <h3>${book.title || ''}</h3>
+                    <p style="color:#6b7280; margin:4px 0;">${book.author || ''}</p>
+                    <p style="font-weight:600;">$${this.formatPrice(book.price)}</p>
+                    <p>${book.category || ''}</p>
+                    <p style="color:#6b7280;">${this.truncateDescription(book.description)}</p>
+                    <div style="display:flex; gap:8px; margin-top:8px;">
+                        ${this.getActionButtons(book)}
+                    </div>
+                </div>
+            `;
+        }
+        
+        getImageHtml(book) {
+            return book.imageUrl && book.imageUrl.trim() !== '' 
+                ? `<img src="${book.imageUrl}" alt="cover" style="max-width:100%; max-height:100%; object-fit:cover;">`
+                : `<div style="color:#9ca3af; font-size:12px;">No image</div>`;
+        }
+        
+        formatPrice(price) {
+            return price ? price.toFixed(2) : '0.00';
+        }
+        
+        truncateDescription(description) {
+            return description ? description.substring(0, 100) + (description.length > 100 ? '...' : '') : '';
+        }
+        
+        getActionButtons(book) {
+            return `
+                <a class="btn" href="/checkout?bookId=${book.id}&quantity=1">Buy Now</a>
+                <form method="post" action="/cart/add" style="display:inline;">
+                    <input type="hidden" name="bookId" value="${book.id}">
+                    <input type="hidden" name="quantity" value="1">
+                    <button class="btn" type="submit" style="background:#e5e7eb; color:#111827;">Add to Cart</button>
+                </form>
+            `;
+        }
+    }
+    
+    class CompactBookRenderer extends DefaultBookRenderer {
+        render(book) {
+            return `
+                <div class="book" style="padding: 8px;">
+                    <h4>${book.title || ''}</h4>
+                    <p style="color:#6b7280; font-size: 12px;">${book.author || ''}</p>
+                    <p style="font-weight:600;">$${this.formatPrice(book.price)}</p>
+                </div>
+            `;
+        }
+    }
+    
+    // 4. Singleton Pattern for search manager
+    class SearchManager {
+        constructor() {
+            if (SearchManager.instance) {
+                return SearchManager.instance;
+            }
+            
+            this.allBooks = [];
+            this.filteredBooks = [];
+            this.observer = new SearchObserver();
+            this.renderer = BookRendererFactory.createRenderer('default');
+            this.currentFilters = {
+                search: '',
+                category: '',
+                sort: 'title',
+                order: 'asc'
+            };
+            
+            SearchManager.instance = this;
+        }
+        
+        static getInstance() {
+            if (!SearchManager.instance) {
+                SearchManager.instance = new SearchManager();
+            }
+            return SearchManager.instance;
+        }
+        
+        initializeBooks() {
+            const bookElements = document.querySelectorAll('.book');
+            this.allBooks = Array.from(bookElements).map(bookEl => ({
+                element: bookEl,
+                id: bookEl.dataset.id || '',
+                title: bookEl.dataset.title || '',
+                author: bookEl.dataset.author || '',
+                category: bookEl.dataset.category || '',
+                price: parseFloat(bookEl.dataset.price) || 0,
+                description: bookEl.dataset.description || ''
+            }));
+            this.filteredBooks = [...this.allBooks];
+            this.updateResults();
+        }
+    }
+    
+    // 5. Command Pattern for filter actions
+    class FilterCommand {
+        constructor(searchManager, filterType, value) {
+            this.searchManager = searchManager;
+            this.filterType = filterType;
+            this.value = value;
+        }
+        
+        execute() {
+            this.searchManager.currentFilters[this.filterType] = this.value;
+            this.searchManager.filterBooks();
+        }
+    }
+    
+    class SearchCommand extends FilterCommand {
+        constructor(searchManager, searchTerm) {
+            super(searchManager, 'search', searchTerm);
+        }
+    }
+    
+    class CategoryCommand extends FilterCommand {
+        constructor(searchManager, category) {
+            super(searchManager, 'category', category);
+        }
+    }
+    
+    class SortCommand extends FilterCommand {
+        constructor(searchManager, sortBy) {
+            super(searchManager, 'sort', sortBy);
+        }
+    }
+    
+    class OrderCommand extends FilterCommand {
+        constructor(searchManager, order) {
+            super(searchManager, 'order', order);
+        }
+    }
+    
+    // 6. Builder Pattern for complex filter configurations
+    class FilterBuilder {
+        constructor() {
+            this.filters = {
+                search: '',
+                category: '',
+                sort: 'title',
+                order: 'asc',
+                minPrice: null,
+                maxPrice: null
+            };
+        }
+        
+        withSearch(term) {
+            this.filters.search = term;
+            return this;
+        }
+        
+        withCategory(category) {
+            this.filters.category = category;
+            return this;
+        }
+        
+        withSort(sortBy) {
+            this.filters.sort = sortBy;
+            return this;
+        }
+        
+        withOrder(order) {
+            this.filters.order = order;
+            return this;
+        }
+        
+        withPriceRange(min, max) {
+            this.filters.minPrice = min;
+            this.filters.maxPrice = max;
+            return this;
+        }
+        
+        build() {
+            return this.filters;
+        }
+    }
+    
+    // 7. Decorator Pattern for enhanced filtering
+    class FilterDecorator {
+        constructor(baseFilter) {
+            this.baseFilter = baseFilter;
+        }
+        
+        apply(books) {
+            return this.baseFilter.apply(books);
+        }
+    }
+    
+    class HighlightDecorator extends FilterDecorator {
+        apply(books) {
+            const filtered = this.baseFilter.apply(books);
+            // Add highlighting logic here
+            return filtered;
+        }
+    }
+    
+    // Initialize the search manager
+    const searchManager = SearchManager.getInstance();
+    
+    // Enhanced filtering using design patterns
+    SearchManager.prototype.filterBooks = function() {
+        const searchTerm = this.currentFilters.search.toLowerCase();
+        const category = this.currentFilters.category;
+        const sortBy = this.currentFilters.sort;
+        const sortOrder = this.currentFilters.order;
+        
+        // Filter by search term and category
+        this.filteredBooks = this.allBooks.filter(book => {
+            const matchesSearch = !searchTerm || 
+                book.title.toLowerCase().includes(searchTerm) ||
+                book.author.toLowerCase().includes(searchTerm) ||
+                book.description.toLowerCase().includes(searchTerm);
+            
+            const matchesCategory = !category || book.category === category;
+            
+            return matchesSearch && matchesCategory;
+        });
+        
+        // Sort using Strategy Pattern
+        this.filteredBooks.sort((a, b) => {
+            switch (sortBy) {
+                case 'author':
+                    return SortStrategy.sortByAuthor(a, b, sortOrder);
+                case 'price':
+                    return SortStrategy.sortByPrice(a, b, sortOrder);
+                case 'category':
+                    return SortStrategy.sortByCategory(a, b, sortOrder);
+                default: // title
+                    return SortStrategy.sortByTitle(a, b, sortOrder);
+            }
+        });
+        
+        this.updateResults();
+        this.observer.notify({ 
+            type: 'filter', 
+            results: this.filteredBooks.length,
+            filters: this.currentFilters 
+        });
+    };
+    
+    SearchManager.prototype.updateResults = function() {
+        const booksCount = document.getElementById('booksCount');
+        const searchInfo = document.getElementById('searchInfo');
+        const searchQuery = document.getElementById('searchQuery');
+        
+        // Hide all books first
+        this.allBooks.forEach(book => {
+            book.element.style.display = 'none';
+        });
+        
+        // Show filtered books
+        this.filteredBooks.forEach(book => {
+            book.element.style.display = 'block';
+        });
+        
+        // Update count
+        if (booksCount) {
+            booksCount.textContent = this.filteredBooks.length;
+        }
+        
+        // Update search info
+        if (this.currentFilters.search.trim()) {
+            if (searchQuery) searchQuery.textContent = this.currentFilters.search;
+            if (searchInfo) searchInfo.style.display = 'block';
+        } else {
+            if (searchInfo) searchInfo.style.display = 'none';
+        }
+    };
+    
+    // Update the display
+    function updateResults() {
+        const resultsContainer = document.getElementById('resultsContainer');
+        const booksCount = document.getElementById('booksCount');
+        const searchInfo = document.getElementById('searchInfo');
+        const searchQuery = document.getElementById('searchQuery');
+        const searchTerm = document.querySelector('.search-input').value;
+        
+        // Hide all books first
+        allBooks.forEach(book => {
+            book.element.style.display = 'none';
+        });
+        
+        // Show filtered books
+        filteredBooks.forEach(book => {
+            book.element.style.display = 'block';
+        });
+        
+        // Update count
+        if (booksCount) {
+            booksCount.textContent = filteredBooks.length;
+        }
+        
+        // Update search info
+        if (searchTerm.trim()) {
+            if (searchQuery) searchQuery.textContent = searchTerm;
+            if (searchInfo) searchInfo.style.display = 'block';
+        } else {
+            if (searchInfo) searchInfo.style.display = 'none';
+        }
+    }
+    
+    // Event listeners using Command Pattern
+    const searchInput = document.querySelector('.search-input');
+    const categorySelect = document.querySelector('select[name="category"]');
+    const sortSelect = document.querySelector('select[name="sort"]');
+    const orderSelect = document.querySelector('select[name="dir"]');
+    
+    let searchTimeout;
+    
+    // Observer for analytics/logging
+    searchManager.observer.subscribe((data) => {
+        console.log('Search event:', data);
+        // Could send analytics data here
+    });
+    
+    if (searchInput) {
+        searchInput.addEventListener('input', function() {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                const command = new SearchCommand(searchManager, this.value);
+                command.execute();
+            }, 100);
+        });
+    }
+    
+    if (categorySelect) {
+        categorySelect.addEventListener('change', function() {
+            const command = new CategoryCommand(searchManager, this.value);
+            command.execute();
+        });
+    }
+    
+    if (sortSelect) {
+        sortSelect.addEventListener('change', function() {
+            const command = new SortCommand(searchManager, this.value);
+            command.execute();
+        });
+    }
+    
+    if (orderSelect) {
+        orderSelect.addEventListener('change', function() {
+            const command = new OrderCommand(searchManager, this.value);
+            command.execute();
+        });
+    }
+    
+    // Initialize when page loads
+    document.addEventListener('DOMContentLoaded', function() {
+        searchManager.initializeBooks();
+    });
+    
+    // Legacy function for backward compatibility
+    function filterBooks() {
+        searchManager.filterBooks();
+    }
+</script>
+</body>
+</html>
+
+

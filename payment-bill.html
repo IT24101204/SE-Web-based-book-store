@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Payment Bill</title>
+    <style>
+        body { font-family: Inter, Arial, sans-serif; padding: 24px; color:#111827; }
+        .bill { max-width: 720px; margin:0 auto; border:1px solid #e5e7eb; border-radius:12px; padding:24px; }
+        .header { display:flex; justify-content:space-between; align-items:center; }
+        .logo { width:42px; height:42px; background:#1f2937; color:#fff; border-radius:10px; display:grid; place-items:center; font-weight:700; }
+        h1 { margin:0; font-size:20px; }
+        table { width:100%; margin-top:16px; border-collapse: collapse; }
+        td { padding:8px 0; border-bottom:1px solid #f3f4f6; }
+        .actions { margin-top:16px; }
+        .btn { background:#f59e0b; border:none; padding:10px 12px; border-radius:10px; cursor:pointer; }
+    </style>
+</head>
+<body>
+<div class="bill">
+    <div class="header">
+        <div style="display:flex; align-items:center; gap:10px;">
+            <div class="logo">LB</div>
+            <h1>Lanka Book — Payment Receipt</h1>
+        </div>
+        <div>Receipt #: <span th:text="${payment.id}">1</span></div>
+    </div>
+    <table>
+        <tr><td>Order ID</td><td th:text="${payment.orderId}">10</td></tr>
+        <tr><td>User</td><td th:text="${payment.userEmail}">user@example.com</td></tr>
+        <tr><td>Amount</td><td>$<span th:text="${payment.amount}">0.00</span></td></tr>
+        <tr><td>Method</td><td th:text="${payment.method}">CARD</td></tr>
+        <tr><td>Card</td><td>**** **** **** <span th:text="${payment.cardLast4}">4242</span></td></tr>
+        <tr><td>Status</td><td th:text="${payment.status}">SUCCESS</td></tr>
+        <tr><td>Date</td><td th:text="${#temporals.format(payment.createdAt, 'yyyy-MM-dd HH:mm')}">now</td></tr>
+    </table>
+    <div class="actions">
+        <button class="btn" onclick="window.print()">Print</button>
+    </div>
+ </div>
+</body>
+</html>
+
+
+
+
+

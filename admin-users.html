@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org" xmlns:sec="https://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management</title>
+    <style>
+        :root { --primary: #1f2937; --accent: #f59e0b; --bg: #f9fafb; --card: #ffffff; --text: #111827; }
+        body { margin:0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif; background: var(--bg); color: var(--text); }
+        header { display:flex; justify-content:space-between; align-items:center; padding:16px 24px; background:#fff; box-shadow: 0 2px 10px rgba(0,0,0,.05); }
+        .btn { background: var(--accent); color:#111827; font-weight:600; border:none; padding:10px 12px; border-radius:10px; cursor:pointer; text-decoration:none; }
+        main { padding: 24px; }
+        .card { background:#fff; border-radius:12px; padding:20px; box-shadow: 0 10px 25px rgba(0,0,0,.06); }
+        table { width:100%; border-collapse: collapse; }
+        th, td { text-align:left; padding:12px; border-bottom:1px solid #eee; }
+        th { color:#374151; font-weight:600; }
+        .roles { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+        .tag { background:#eef2ff; color:#1e3a8a; padding:4px 8px; border-radius:9999px; font-size:12px; }
+        .actions { display:flex; gap:8px; }
+        .muted { color:#6b7280; font-size:13px; }
+        .danger { background:#ef4444; color:white; }
+        .secondary { background:#e5e7eb; color:#111827; }
+        .checkbox { margin-right: 8px; }
+        nav a { color:#111827; text-decoration:none; margin-right:12px; }
+    </style>
+</head>
+<body>
+<header>
+    <nav>
+        <a href="/dashboard/admin">Dashboard</a>
+        <strong> / </strong>
+        <a href="/admin/users">User Management</a>
+    </nav>
+    <div style="display:flex; gap:10px; align-items:center; position:relative;">
+        <div class="profile-menu" style="position:relative;">
+            <button class="menu-btn" style="display:flex; align-items:center; gap:8px; background:transparent; border:none; cursor:pointer;" onclick="toggleMenu()">
+                <div class="avatar" style="width:32px; height:32px; background:#1f2937; color:#fff; border-radius:9999px; display:grid; place-items:center; font-weight:700;">U</div>
+                <span sec:authentication="name" style="font-size:14px; color:#111827;"></span>
+            </button>
+            <div id="dropdown" class="dropdown" style="position:absolute; top:42px; right:0; background:#fff; border:1px solid #e5e7eb; border-radius:12px; padding:8px; box-shadow:0 10px 25px rgba(0,0,0,.08); display:none; min-width:160px;">
+                <a href="/profile" style="display:block; padding:8px 10px; color:#111827; text-decoration:none; border-radius:8px;">Profile</a>
+                <a href="/logout" style="display:block; padding:8px 10px; color:#111827; text-decoration:none; border-radius:8px;">Logout</a>
+            </div>
+        </div>
+    </div>
+ </header>
+
+<main>
+    <div class="card">
+        <h2 style="margin:0 0 12px 0;">User Management</h2>
+        <p class="muted" th:if="${param.updated}">User updated successfully.</p>
+        <p class="muted" th:if="${param.deleted}">User deleted.</p>
+        <div style="overflow:auto;">
+            <table>
+                <thead>
+                    <tr>
+                        <th>ID</th>
+                        <th>Name</th>
+                        <th>Email</th>
+                        <th>Roles</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr th:each="u : ${users}">
+                        <td th:text="${u.id}">1</td>
+                        <td th:text="${u.name}">Jane Doe</td>
+                        <td th:text="${u.email}">jane@example.com</td>
+                        <td>
+                            <div class="roles">
+                                <span class="tag" th:text="${#strings.arrayJoin(u.roles.toArray(), ', ')}">ROLE_CUSTOMER</span>
+                                <button class="btn secondary" type="button" th:attr="data-id=${u.id},data-current=${#lists.size(u.roles) > 0 ? u.roles.iterator().next() : 'ROLE_CUSTOMER'}" onclick="openRoleModal(this)">Edit Role</button>
+                            </div>
+                        </td>
+                        <td>
+                            <form th:action="@{'/admin/users/' + ${u.id} + '/delete'}" method="post" onsubmit="return confirm('Delete this user?');">
+                                <button class="btn danger" type="submit">Delete</button>
+                            </form>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</main>
+    <div id="roleModal" style="display:none; position:fixed; inset:0; background:rgba(0,0,0,.4); align-items:center; justify-content:center;">
+        <div style="background:#fff; border-radius:12px; padding:20px; width:90%; max-width:420px; box-shadow:0 20px 40px rgba(0,0,0,.2);">
+            <h3 style="margin:0 0 12px 0;">Edit Role</h3>
+            <form id="roleForm" method="post">
+                <label for="roleSelect">Role</label>
+                <select id="roleSelect" name="role" style="width:100%; padding:10px; border:1px solid #e5e7eb; border-radius:10px; margin:8px 0 16px 0;">
+                    <option value="ROLE_CUSTOMER">Customer</option>
+                    <option value="ROLE_STAFF">Staff</option>
+                    <option value="ROLE_ADMIN">Admin</option>
+                </select>
+                <div style="display:flex; gap:8px; justify-content:flex-end;">
+                    <button class="btn secondary" type="button" onclick="closeRoleModal()">Cancel</button>
+                    <button class="btn" type="submit">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        function toggleMenu(){
+            const dd = document.getElementById('dropdown');
+            dd.style.display = dd.style.display === 'block' ? 'none' : 'block';
+        }
+        document.addEventListener('click', function(e){
+            const dd = document.getElementById('dropdown');
+            const btn = document.querySelector('.menu-btn');
+            if (btn && !btn.contains(e.target) && dd && !dd.contains(e.target)) {
+                dd.style.display = 'none';
+            }
+        });
+        function openRoleModal(btn) {
+            const id = btn.getAttribute('data-id');
+            const current = btn.getAttribute('data-current');
+            const modal = document.getElementById('roleModal');
+            const select = document.getElementById('roleSelect');
+            const form = document.getElementById('roleForm');
+            select.value = current || 'ROLE_CUSTOMER';
+            form.action = '/admin/users/' + id + '/roles';
+            modal.style.display = 'flex';
+        }
+        function closeRoleModal() {
+            document.getElementById('roleModal').style.display = 'none';
+        }
+        document.getElementById('roleModal').addEventListener('click', function(e){
+            if (e.target === this) closeRoleModal();
+        });
+    </script>
+</body>
+</html>
+
+
